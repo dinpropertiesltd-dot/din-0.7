@@ -5,10 +5,7 @@ import { generateSmartSummary } from '../AIService';
 import { 
   CreditCard, 
   Home, 
-  Users, 
-  RefreshCcw, 
   AlertOctagon, 
-  Layers,
   ChevronRight,
   ChevronLeft,
   TrendingUp,
@@ -172,13 +169,10 @@ const Dashboard: React.FC<DashboardProps> = ({ onSelectFile, files, userName }) 
   const stats = useMemo(() => {
     const activeRecordsCount = files.filter(f => f.balance > 0).length;
     const overdueCount = Object.values(fileOverdueData).filter(d => d.isOverdue).length;
-    const transferCount = files.reduce((acc, f) => acc + f.transactions.filter(t => (t.u_intname || '').toUpperCase() === 'TRANSFER').length, 0);
 
     return [
       { label: 'Verified Assets', value: files.length.toString().padStart(2, '0'), icon: Home, color: 'bg-blue-600' },
       { label: 'Active Records', value: activeRecordsCount.toString().padStart(2, '0'), icon: CreditCard, color: 'bg-emerald-600' },
-      { label: 'Joint Members', value: '00', icon: Users, color: 'bg-amber-600' }, 
-      { label: 'Transfers', value: transferCount.toString().padStart(2, '0'), icon: RefreshCcw, color: 'bg-purple-600' },
       { label: 'Alerts', value: overdueCount.toString().padStart(2, '0'), icon: AlertOctagon, color: 'bg-rose-600' },
     ];
   }, [files, fileOverdueData]);
@@ -215,7 +209,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onSelectFile, files, userName }) 
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
         {stats.map((stat, i) => (
           <div key={i} className="bg-white p-5 sm:p-6 rounded-[2rem] shadow-sm border border-slate-100 hover:shadow-2xl hover:-translate-y-1 transition-all group cursor-pointer">
             <div className={`w-10 h-10 ${stat.color} rounded-2xl flex items-center justify-center text-white mb-3 shadow-lg shadow-current/20 group-hover:scale-110 transition-transform`}>
