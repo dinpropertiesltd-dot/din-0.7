@@ -1,14 +1,21 @@
 
 import { createClient } from '@supabase/supabase-js';
+import { PropertyFile } from './types';
 
 const supabaseUrl = 'https://guboreqbnparrhhcrqbp.supabase.co';
 const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd1Ym9yZXFibnBhcnJoaGNycWJwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY5OTUzMDEsImV4cCI6MjA4MjU3MTMwMX0.Ppo_g_n8pp0r9jsUSp9xBaRRn0XeyTDvUNkM6MNnHxM';
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-export const normalizeCNIC = (cnic) => cnic.replace(/[^0-9]/g, '');
+/**
+ * Normalizes CNIC by removing all non-numeric characters (dashes, spaces, etc.)
+ */
+export const normalizeCNIC = (cnic: string) => cnic.replace(/[^0-9]/g, '');
 
-const mapToUI = (f) => ({
+/**
+ * Translation Layer: Maps Database (snake_case) to UI (camelCase)
+ */
+const mapToUI = (f: any): PropertyFile => ({
   fileNo: f.file_no,
   currencyNo: f.currency_no || '-',
   plotSize: f.plot_size || '-',
@@ -33,7 +40,10 @@ const mapToUI = (f) => ({
   transactions: Array.isArray(f.transactions) ? f.transactions : []
 });
 
-const mapToDB = (f) => ({
+/**
+ * Translation Layer: Maps UI (camelCase) to Database (snake_case)
+ */
+const mapToDB = (f: PropertyFile): any => ({
   file_no: f.fileNo,
   owner_cnic: f.ownerCNIC,
   owner_cnic_normalized: normalizeCNIC(f.ownerCNIC),
@@ -57,77 +67,96 @@ const mapToDB = (f) => ({
   surcharge: f.surcharge || 0,
   overdue: f.overdue || 0,
   transactions: f.transactions || []
+  // 'last_notified' removed to prevent schema mismatch errors if column doesn't exist
 });
 
 export const authProvider = {
-  signUp: async (email, password, metadata) => {
+  signUp: async (email: string, password: string, metadata: any) => {
     return await supabase.auth.signUp({ email, password, options: { data: metadata } });
   },
-  signIn: async (email, password) => {
+
+  signIn: async (email: string, password: string) => {
     return await supabase.auth.signInWithPassword({ email, password });
   },
-  sendLoginChallenge: async (email) => {
+
+  sendLoginChallenge: async (email: string) => {
     return await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
   },
-  resetPasswordForEmail: async (email) => {
+
+  resetPasswordForEmail: async (email: string) => {
     return await supabase.auth.resetPasswordForEmail(email);
   },
-  verifyResetOTP: async (email, token) => {
+
+  verifyResetOTP: async (email: string, token: string) => {
     return await supabase.auth.verifyOtp({ email, token, type: 'recovery' });
   },
-  updatePassword: async (password) => {
+
+  updatePassword: async (password: string) => {
     return await supabase.auth.updateUser({ password });
   },
-  verifyOTP: async (email, token, type = 'email') => {
+
+  verifyOTP: async (email: string, token: string, type: 'email' | 'signup' | 'recovery' = 'email') => {
     return await supabase.auth.verifyOtp({ email, token, type });
   },
-  upsertProfile: async (profile) => {
+
+  upsertProfile: async (profile: any) => {
     if (profile.cnic) profile.cnic_normalized = normalizeCNIC(profile.cnic);
     return await supabase.from('profiles').upsert(profile, { onConflict: 'id' });
   },
-  getProfile: async (id) => {
+
+  getProfile: async (id: string) => {
     return await supabase.from('profiles').select('*').eq('id', id).single();
   },
-  checkIdentityExists: async (cnic, email) => {
+
+  checkIdentityExists: async (cnic: string, email: string) => {
     const norm = normalizeCNIC(cnic);
     return await supabase.from('profiles').select('email, cnic, cnic_normalized').or(`cnic_normalized.eq.${norm},email.eq.${email.toLowerCase()}`).maybeSingle();
   },
-  checkCnicExists: async (cnic) => {
+
+  checkCnicExists: async (cnic: string) => {
     const norm = normalizeCNIC(cnic);
     return await supabase.from('profiles').select('email').eq('cnic_normalized', norm).maybeSingle();
   },
-  fetchUserFiles: async (cnic) => {
+
+  fetchUserFiles: async (cnic: string) => {
     const norm = normalizeCNIC(cnic);
     const { data: files, error } = await supabase.from('property_files').select('*').eq('owner_cnic_normalized', norm);
     if (error || !files) return { data: [], error };
     return { data: files.map(mapToUI), error: null };
   },
+
   fetchAllFiles: async () => {
     const { data, error } = await supabase.from('property_files').select('*');
     if (error || !data) return { data: [], error };
     return { data: data.map(mapToUI), error: null };
   },
-  bulkSyncToCloud: async (files) => {
+
+  bulkSyncToCloud: async (files: PropertyFile[]) => {
     const dbFiles = files.map(mapToDB);
     const BATCH_SIZE = 50;
+    
     try {
       for (let i = 0; i < dbFiles.length; i += BATCH_SIZE) {
         const batch = dbFiles.slice(i, i + BATCH_SIZE);
         const { error } = await supabase.from('property_files').upsert(batch, { onConflict: 'file_no' });
-        if (error) return { success: false, error: error.message };
+        if (error) return { success: false, error: error.message, details: error.details };
       }
       return { success: true };
-    } catch (e) {
+    } catch (e: any) {
       return { success: false, error: e.message };
     }
   },
-  updateLastNotified: async (fileNo, timestamp) => {
+
+  updateLastNotified: async (fileNo: string, timestamp: string) => {
+    // Graceful no-op if column is missing, wrapped in try/catch
     try {
       return await supabase.from('property_files').update({ last_notified: timestamp }).eq('file_no', fileNo);
     } catch (e) {
+      console.warn("last_notified column missing in schema. Notification history not saved.");
       return { error: e };
     }
   },
+
   signOut: async () => { await supabase.auth.signOut(); },
   getSession: async () => {
     const { data: { session } } = await supabase.auth.getSession();

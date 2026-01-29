@@ -1,8 +1,4 @@
 
-/**
- * Types for the application domain model.
- */
-
 export type UserRole = 'CLIENT' | 'ADMIN';
 
 export interface User {
@@ -11,39 +7,41 @@ export interface User {
   name: string;
   email: string;
   phone: string;
-  role: string;
-  status: string;
+  role: UserRole;
+  status: 'Active' | 'Inactive';
+  lastLogin?: string;
   password?: string;
+  isOnline?: boolean;
 }
 
 export interface Transaction {
   seq: number;
   transid: number;
   line_id: number;
-  shortname: string;
+  shortname: string; // Metadata from SAP
   duedate: string;
-  receivable: number;
+  receivable: number | null;
   u_intno: number;
   u_intname: string;
   transtype: string;
-  itemcode: string;
+  itemcode: string; // The True Primary Identifier
   plottype: string;
   currency: string;
   description: string;
   doctotal: number;
   status: string;
   balance: number;
-  amount_paid: number;
-  receipt_date: string;
-  mode: string;
-  surcharge: number;
-  balduedeb: number;
-  paysrc: any;
+  balduedeb?: number; // Map to "OS Balance" in UI
+  paysrc: number | null;
+  amount_paid?: number;
+  receipt_date?: string;
+  mode?: string;
+  surcharge?: number;
   instrument_no?: string;
 }
 
 export interface PropertyFile {
-  fileNo: string;
+  fileNo: string; // Strictly stores the 'itemcode'
   currencyNo: string;
   plotSize: string;
   plotValue: number;
@@ -55,17 +53,20 @@ export interface PropertyFile {
   overdue: number;
   ownerName: string;
   ownerCNIC: string;
-  fatherName: string;
+  fatherName: string; // S/O, D/O, W/O
   cellNo: string;
   regDate: string;
   address: string;
+  // Location specific fields
   plotNo: string;
   block: string;
   park: string;
   corner: string;
   mainBoulevard: string;
   transactions: Transaction[];
-  lastNotified?: string;
+  uploadedStatementUrl?: string;
+  uploadedStatementName?: string;
+  lastNotified?: string; // Track when the user was last contacted
 }
 
 export interface Notice {
@@ -73,7 +74,7 @@ export interface Notice {
   title: string;
   content: string;
   date: string;
-  type: string;
+  type: 'Public' | 'Policy' | 'Alert';
 }
 
 export interface Message {
@@ -85,10 +86,6 @@ export interface Message {
   body: string;
   date: string;
   isRead: boolean;
-  type: string;
+  fileId?: string;
+  type?: 'Direct' | 'Broadcast';
 }
-
-export const Roles = {
-  CLIENT: 'CLIENT',
-  ADMIN: 'ADMIN'
-};

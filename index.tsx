@@ -3,8 +3,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 
-// Polyfill process.env for browser environments
-// Fix: Use type assertion to avoid "Property 'process' does not exist on type 'Window'" errors
+// Polyfill process.env for browser environments on static hosts
 if (typeof (window as any).process === 'undefined') {
   (window as any).process = { env: {} };
 }
